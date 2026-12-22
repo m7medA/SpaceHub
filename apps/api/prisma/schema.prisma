@@ -1,0 +1,190 @@
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  firstName     String
+  lastName      String
+  email         String         @unique
+  passwordHash  String
+  imageURL      String?
+  role          Role           @default(CUSTOMER)
+  userToken     UserToken[]
+  spaceListing  SpaceListing[]
+  reservation   Reservation[]
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
+}
+
+model UserToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  user       User     @relation(fields: [userID], references: [id])
+  userID     String   @db.Uuid  
+  tokenType  TokenTypes
+  tokenHash  String   @unique
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt  DateTime @db.Timestamptz(6)
+}
+
+model SpaceListing {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  owner                 User                   @relation(fields: [ownerID], references: [id])
+  ownerID               String                 @db.Uuid
+  title                 String
+  slug                  String                 @unique
+  listingImage          ListingImage[]
+  listingAmenity        ListingAmenity[]
+  operatingHours        OperatingHours[]
+  availabilityException AvailabilityException[]
+  description           String
+  category              Category
+  minimumDurationHours  Int
+  hourlyPrice           Decimal                 @db.Decimal(10, 2)
+  currency              String                  @db.Char(3)
+  capacity              Int                     
+  city                  String
+  area                  String
+  fullAddress           String
+  latitude              Decimal                 @db.Decimal(9, 6)
+  longitude             Decimal                 @db.Decimal(9, 6)
+  listingStatus         ListingStatuses         @default(DRAFT)
+  reservations          Reservation[]
+  createdAt             DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime               @updatedAt @db.Timestamptz(6)
+}
+
+model ListingImage {
+  id              String       @id @default(uuid()) @db.Uuid
+  spaceListing    SpaceListing @relation(fields: [spaceListingID], references: [id])
+  spaceListingID  String       @db.Uuid
+  imageURL        String       @unique
+  primaryImage    Boolean      @default(false)
+  displayOrder    Int          @default(0)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+}
+
+model ListingAmenity {
+  id              String       @id @default(uuid()) @db.Uuid
+  spaceListing    SpaceListing @relation(fields: [spaceListingID], references: [id])
+  spaceListingID  String       @db.Uuid
+  name            String
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([spaceListingID, name])
+}
+
+model OperatingHours {
+  id              String       @id @default(uuid()) @db.Uuid
+  spaceListing    SpaceListing @relation(fields: [spaceListingID], references: [id])
+  spaceListingID  String       @db.Uuid
+  dayOfWeek       Int
+  openAt          DateTime     @db.Time(0)
+  closeAt         DateTime     @db.Time(0) 
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([spaceListingID, dayOfWeek])
+}
+
+model AvailabilityException {
+  id              String       @id @default(uuid()) @db.Uuid
+  spaceListing    SpaceListing @relation(fields: [spaceListingID], references: [id])
+  spaceListingID  String       @db.Uuid
+  startAt       DateTime     @db.Timestamptz(6)
+  endAt         DateTime     @db.Timestamptz(6)
+  reason          String?
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+}
+
+model Reservation {
+  id                    String              @id @default(uuid()) @db.Uuid
+  slug                  String              @unique
+  user                  User                @relation(fields: [userID], references: [id])
+  userID                String              @db.Uuid
+  spaceListing          SpaceListing        @relation(fields: [spaceListingID], references: [id])
+  spaceListingID        String              @db.Uuid
+  startAt               DateTime            @db.Timestamptz(6)
+  endAt                 DateTime            @db.Timestamptz(6)
+  totalOperatingHours   Int
+  hourlyPrice           Decimal             @db.Decimal(10, 2)
+  totalPrice            Decimal             @db.Decimal(10, 2)
+  currency              String              @db.Char(3)
+  status                ReservationStatus @default(PENDING_PAYMENT)
+  payments               Payment[]
+  createdAt             DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime            @updatedAt @db.Timestamptz(6)
+  holdExpiresAt         DateTime            @db.Timestamptz(6)
+}
+
+model Payment {
+  id                 String       @id @default(uuid()) @db.Uuid
+  reservation        Reservation  @relation(fields: [reservationID], references: [id])
+  reservationID      String       @db.Uuid
+  paymentProvider     PaymentProvider
+  checkoutSessionID   String
+  providerPaymentID   String?
+  paymentStatus       PaymentStatus
+  amount              Decimal      @db.Decimal(10, 2)
+  currency            String       @db.Char(3)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @db.Timestamptz(6)
+}
+
+// ENUMS
+
+enum Role {
+  CUSTOMER
+  OWNER
+  ADMIN
+}
+
+enum TokenTypes {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum Category {
+  PHOTOGRAPHY_STUDIO
+  PODCAST_STUDIO
+  CONTENT_CREATION_STUDIO
+  MEETING_ROOM
+}
+
+enum ListingStatuses {
+  DRAFT
+  PUBLISHED
+  PAUSED
+}
+
+enum ReservationStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentProvider {
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+}
